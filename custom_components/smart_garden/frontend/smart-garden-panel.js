@@ -12,6 +12,18 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const num = (st) => { const v = parseFloat(st?.state); return Number.isFinite(v) ? v : null; };
 const missing = (st) => !st || st.state === "unavailable" || st.state === "unknown";
 
+// Zone soil text: the reading, or why there is none (stuck sensor / not reporting / no sensor).
+const soilText = (m, a) => {
+  if (m != null) return { text: `${Math.round(m)}%`, warn: false };
+  if (a.sensor_status === "stuck") {
+    const since = a.stuck_since ? new Date(a.stuck_since) : null;
+    const when = since && !isNaN(since) ? ` since ${since.toLocaleDateString([], { day: "numeric", month: "short" })}` : "";
+    return { text: `Sensor stuck at ${Math.round(a.stuck_value ?? 100)}%${when} – check it`, warn: true };
+  }
+  if (a.sensor_status === "missing") return { text: "Sensor not reporting", warn: true };
+  return { text: "no sensor", warn: false };
+};
+
 function fmtMin(v) {
   if (v == null) return "–";
   if (v < 1 && v > 0) return `${Math.round(v * 60)} s`;
@@ -270,8 +282,10 @@ class SmartGardenPanel extends HTMLElement {
       pill.textContent = off ? "Off" : isOn ? "Watering" : queued ? "Waiting" : "";
       pill.className = "pill " + (off ? "off" : isOn ? "on" : queued ? "wait" : "");
       r.querySelector(`[data-zone="${z.id}"]`).classList.toggle("active", isOn);
-      const m = num(this._st(z.moisture));
-      set(`[data-soil="${z.id}"]`, m == null ? "no sensor" : `${Math.round(m)}%`);
+      const ms = this._st(z.moisture), m = num(ms);
+      const soil = soilText(m, ms?.attributes || {});
+      set(`[data-soil="${z.id}"]`, soil.text);
+      r.querySelector(`[data-soil="${z.id}"]`)?.classList.toggle("warn", soil.warn);
       const bar = r.querySelector(`[data-bar="${z.id}"]`);
       bar.style.width = `${m == null ? 0 : Math.max(0, Math.min(100, m))}%`;
       set(`[data-today="${z.id}"]`, fmtMin(num(this._st(z.today))));
@@ -402,6 +416,7 @@ h3 { font-size: 16px; font-weight: 500; margin: 0; flex: 1; }
 .kpi { display: flex; flex-direction: column; gap: 4px; }
 .kpi b { font-size: 20px; font-weight: 500; }
 .kpi b.bad { color: var(--error-color); }
+.soil-row b.warn { color: var(--warning-color, #c77c00); font-weight: 600; text-align: right; }
 .zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
 .zone.active { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color); }
 .zone-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }

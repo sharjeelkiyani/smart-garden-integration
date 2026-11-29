@@ -47,6 +47,15 @@ class ZoneMoisture(GardenEntity, SensorEntity):
     def native_value(self):
         return self.zone_state.get("moisture")
 
+    @property
+    def extra_state_attributes(self):
+        """Why there is no reading (app 2026-11-29+): ok | stuck | missing | none, plus the stuck value/time."""
+        z = self.zone_state
+        if "soil_status" not in z:
+            return None
+        return {"sensor_status": z["soil_status"], "stuck_value": z.get("soil_stuck_value"),
+                "stuck_since": z.get("soil_stuck_since")}
+
 
 class ZoneToday(GardenEntity, SensorEntity):
     _attr_translation_key = "watered_today"
